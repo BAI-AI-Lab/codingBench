@@ -15,10 +15,11 @@ bash build.sh      # collect → analysis → 图 → 表 → xelatex + bibtex�
 | `make_figures.py` | 生成 `figures/fig*.pdf`（同时生成 png，用于检查） |
 | `make_tables.py` | 生成 `tables/*.tex` |
 | `main.tex`、`refs.bib` | 正文与参考文献 |
-| `site.py`、`site_assets/` | 生成公开网站 [bai-ai-lab.github.io/coding-eval](https://bai-ai-lab.github.io/coding-eval/)（仓库 `BAI-AI-Lab/coding-eval`），数字与 `main.pdf` 同源 |
+| `site.py`、`site_assets/` | 生成公开网站 [bai-ai-lab.github.io/coding-eval](https://bai-ai-lab.github.io/coding-eval/)（仓库 `BAI-AI-Lab/coding-eval`），数字与 `main.pdf` 同源；默认为与 [video-eval](https://bai-ai-lab.github.io/video-eval/) 相同的 BAI 版式（`site_assets/bai.css`，只有浅色），`--theme apple` 生成原来的 Apple 风格版式（`site_assets/style.css`，支持深色模式） |
+| `run_reports/` | 本次评测由 `cb ladder` 生成的评测报告（三个模型合在一起的一份、Kimi K3.1 Pro 单独的一份），与技术报告一起放在网站的“报告”页 |
 | `fetch_statements.py` | 下载网站展示的官方英文题面（USACO 官网页面与图片、EGOI 2026 官方 PDF、FrontierCS 的 statement.txt，后两者钉在建库时的 commit）到 `data/statements_src/` |
 
-网站：先 `python fetch_statements.py`，再 `python site.py <coding-eval 仓库目录>`，需要 `data/`、pygments 与 pdftoppm（poppler）；数学公式用 `site_assets/katex/` 中自带的 KaTeX 渲染；`archive/` 下的往期评测不会被改动。
+网站：先 `python fetch_statements.py`，再 `python site.py <coding-eval 仓库目录> [--theme bai|apple]`，需要 `data/`、pygments 与 poppler（pdftoppm；“报告”页用 pdfinfo 读页数）；“报告”页列出 `REPORTS` 中的报告（2026-10-27 至 10-31 的阶梯评测报告用的是 5 倍宽时限，已被本次报告取代，不放上网站）；数学公式用 `site_assets/katex/` 中自带的 KaTeX 渲染；`archive/` 下的往期评测不会被改动。
 
 `data/` 存放原始运行数据，其中的调用记录带有完整题面，**不得提交到公开仓库**（见 `.gitignore`）。
 

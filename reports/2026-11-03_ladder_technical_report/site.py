@@ -1,4 +1,10 @@
-"""Build the public results site (GitHub Pages, BAI-AI-Lab/coding-eval) of this report: python site.py <out dir>.
+"""Build the public results site (GitHub Pages, BAI-AI-Lab/coding-eval) of this report:
+
+    python site.py <out dir> [--theme bai|apple]
+
+--theme bai (the default, the live site) renders the pages in the BAI Capital AI Lab portal style of
+bai-ai-lab.github.io/video-eval (site_assets/bai.css, light only); --theme apple renders the earlier Apple-style version
+(site_assets/style.css, with dark mode). Both carry the same content.
 
 Every number comes from analysis.json and paper_data.json, the files main.pdf is built from. The problem pages also
 read data/dirs/<run>/{answers,judge,perf,complexity,quality}.jsonl for the code and the per-sample detail. data/ holds
@@ -7,6 +13,7 @@ the statements and never leaves the evaluation machine: the site carries titles,
 Output is plain HTML with relative links, Pygments-highlighted code, inline SVG and no external resources (CDNs are
 unreliable from China). <out dir>/archive/ (earlier evaluations) is left untouched. Needs pygments.
 """
+import argparse
 import collections
 import html
 import json
@@ -24,10 +31,33 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import CppLexer, PythonLexer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.abspath(sys.argv[1])
+_ap = argparse.ArgumentParser(description="build the coding-eval results site")
+_ap.add_argument("out")
+_ap.add_argument("--theme", choices=["bai", "apple"], default="bai")
+ARGS = _ap.parse_args()
+OUT = os.path.abspath(ARGS.out)
+THEME = ARGS.theme
 DATE = "2026-11-03"
 REPORT = "report-2026-11-03.pdf"  # main.pdf of this directory
 ARCHIVE = "archive/2026-10-23/index.html"  # the LiveCodeBench newest-35 evaluation, kept as it was published
+THREE = "Kimi K3.1 Pro、DeepSeek Flash V4.1-1017、MiniMax M3.1 Flash"
+# The reports page, newest first: (published file, source relative to this directory or None for a file already in the
+# site, date, title, models, contents). run_reports/ holds the cb ladder reports of this evaluation. The earlier ladder
+# reports (2026-10-27 design, 10-28, 10-29, 10-31) judged under a 5x lenient time limit and are superseded by these.
+REPORTS = [
+    (REPORT, "main.pdf", "2026-11-03", "codingBench 技术报告", THREE,
+     "完整的技术报告：阶梯基准的构建、判题与计分、统计方法，三个模型在五档上的正确率、思考强度、运行效率与复杂度、"
+     "代码质量、用量与费用，以及相关工作。"),
+    ("report-2026-11-03-ladder.pdf", "run_reports/ladder_kimi_deepseek_minimax.pdf", "2026-11-03", "阶梯代码评测报告", THREE,
+     "<code>cb ladder</code> 生成的评测报告：评测维度与打分标准、思考强度、各档正确率、2026 新题与 USACO 旧题对照、"
+     "代码性能、时间与空间复杂度、失败类型、静态质量、用量与费用，以及逐题结果。"),
+    ("report-2026-11-03-ladder-kimi.pdf", "run_reports/ladder_kimi.pdf", "2026-11-03", "阶梯代码评测报告", "Kimi K3.1 Pro",
+     "Kimi K3.1 Pro 单独的同一份报告（费用按 Kimi 开放平台国内站人民币标价），附 L4、L5 逐个采样的 high 与 max 得分。"),
+    ("archive/2026-10-23/report-2026-10-23.pdf", None, "2026-10-23", "LiveCodeBench 代码能力评测",
+     "Kimi K3.1 Pro、DeepSeek Flash V4.1-1017、DeepSeek-V4-Pro",
+     f'LiveCodeBench release_v6 最新 35 题（中等 10、困难 25）上的正确率、速度、费用、代码运行效率与静态质量；'
+     f'该次评测的网站见 <a href="{ARCHIVE}">上一版评测</a>。'),
+]
 
 A = json.load(open(os.path.join(HERE, "analysis.json")))
 D = json.load(open(os.path.join(HERE, "paper_data.json")))
@@ -302,13 +332,55 @@ def cite(*keys, page=""):
 
 # ---------------------------------------------------------------- page frame
 NAV = [("index.html", "概览"), ("problems.html", "题目"), ("method.html", "原理"), ("results.html", "结果"),
-       ("custom.html", "自定义评测"), (REPORT, "报告")]
+       ("custom.html", "自定义评测"), ("reports.html", "报告")]
+
+
+def kick(en):
+    """the small spaced kicker over a heading (BAI theme only)."""
+    return f'<p class="kicker">{en}</p>' if THEME == "bai" else ""
+
+
+def head(title_, lead, en, hid=""):
+    """A subpage's title and lead. BAI: a banner with the title as the H1 (returned first, before the page's first
+    section); Apple: the first section's h2 and sub, as before. Returns (before the section, inside it)."""
+    if THEME == "bai":
+        anchor = f'<span id="{hid}"></span>' if hid else ""
+        return (f'<section class="hero small"><div class="wrap">\n{kick(en)}<h1>{title_}</h1>\n<p class="lead">{lead}</p>\n'
+                '</div></section>\n', anchor)
+    hid_ = f' id="{hid}"' if hid else ""
+    return "", f'<h2{hid_}>{title_}</h2>\n<p class="sub">{lead}</p>'
+
+
+def footer(up):
+    if THEME == "bai":
+        brand = '<span class="mark">AI</span><span class="name">BAI AI Lab<em>代码能力评测 · CODING BENCH</em></span>'
+        return f"""<footer class="ft"><div class="wrap">
+<div class="ft-top">
+<div class="ft-brand"><a class="brand" href="{up}index.html">{brand}</a>
+<p class="ft-slogan">以人类竞赛组别为难度标尺评测代码能力<br><i>Five tiers · official tests and time limits · per-problem code</i></p></div>
+<div class="ft-col"><h4>页面</h4>{''.join(f'<a href="{up}{h}">{t}</a>' for h, t in NAV)}</div>
+<div class="ft-col"><h4>数据与代码</h4><a href="{up}data/ladder.json">data/ladder.json</a><a href="https://github.com/BAI-AI-Lab/codingBench">codingBench</a><a href="{up}{ARCHIVE}">上一版评测（2026-10-23）</a></div>
+</div>
+<div class="ft-bottom">
+<p>BAI AI Lab 代码能力阶梯评测 · 数据截至 {DATE}。题目来自 USACO、EGOI 2026 与 FrontierCS，题面版权归原作者，本站转载官方英文原文并附原题链接；测试数据不公开。</p>
+<p>如有任何问题，联系 <a href="https://alberthx86.github.io/" target="_blank" rel="noopener">Albert Huang</a>。</p>
+</div>
+</div></footer>"""
+    return f"""<footer><div class="wrap">
+<p>BAI AI Lab 代码能力阶梯评测 · 数据截至 {DATE}</p>
+<p>题目来自 USACO、EGOI 2026 与 FrontierCS，题面版权归原作者，本站转载官方英文原文并附原题链接；测试数据不公开。运行与判分用 <a href="https://github.com/BAI-AI-Lab/codingBench">codingBench</a>。</p>
+<p>全部数据：<a href="{up}data/ladder.json">data/ladder.json</a> · 上一版评测：<a href="{up}{ARCHIVE}">LiveCodeBench 最新 35 题（2026-10-23）</a></p>
+<p>如有任何问题，联系 <a href="https://alberthx86.github.io/" target="_blank" rel="noopener">Albert Huang</a>。</p>
+</div></footer>"""
 
 
 def page(path, title_, body, desc, extra_css="", head=""):
     up = "../" * path.count("/")
     cur = ' aria-current="page"'
-    links = "".join(f'<li><a href="{up}{h}"{cur if h == path else ""}>{t}</a></li>' for h, t in NAV)
+    cta = ' class="cta"' if THEME == "bai" else ""
+    links = "".join(f'<li><a href="{up}{h}"{cur if h == path else ""}{cta if t == "报告" else ""}>{t}</a></li>' for h, t in NAV)
+    brand = ('<span class="mark">AI</span><span class="name">BAI AI Lab<em>代码能力评测 · CODING BENCH</em></span>'
+             if THEME == "bai" else '<span class="hide-sm">BAI AI Lab </span>代码评测')
     css = f'<link rel="stylesheet" href="{up}assets/style.css">' + (
         f'<link rel="stylesheet" href="{up}assets/{extra_css}">' if extra_css else "")
     doc = f"""<!doctype html>
@@ -322,16 +394,11 @@ def page(path, title_, body, desc, extra_css="", head=""):
 {css}{head}
 </head>
 <body>
-<nav class="nav"><div class="nav-in"><a class="brand" href="{up}index.html"><span class="hide-sm">BAI AI Lab </span>代码评测</a><ul>{links}</ul></div></nav>
+<nav class="nav"><div class="nav-in"><a class="brand" href="{up}index.html">{brand}</a><ul>{links}</ul></div></nav>
 <main>
 {body}
 </main>
-<footer><div class="wrap">
-<p>BAI AI Lab 代码能力阶梯评测 · 数据截至 {DATE}</p>
-<p>题目来自 USACO、EGOI 2026 与 FrontierCS，题面版权归原作者，本站转载官方英文原文并附原题链接；测试数据不公开。运行与判分用 <a href="https://github.com/BAI-AI-Lab/codingBench">codingBench</a>。</p>
-<p>全部数据：<a href="{up}data/ladder.json">data/ladder.json</a> · 上一版评测：<a href="{up}{ARCHIVE}">LiveCodeBench 最新 35 题（2026-10-23）</a></p>
-<p>如有任何问题，联系 <a href="https://alberthx86.github.io/" target="_blank" rel="noopener">Albert Huang</a>。</p>
-</div></footer>
+{footer(up)}
 <script src="{up}assets/app.js"></script>
 </body>
 </html>
@@ -413,20 +480,35 @@ def index():
         (usd(CPS[m], 3), "每份解出答案（L1–L4）" + DN)])}</div>""")
     e4, e5 = E["L4"], E["L5"]
     hp = pair(KIMI, HIGH, "L4")
-    body = f"""<section class="hero"><div class="wrap">
+    lead = ('以人类竞赛组别为难度标尺的五档、112 道题：<span class="nw">Kimi K3.1 Pro</span>、<span class="nw">DeepSeek Flash '
+            'V4.1-1017</span> 与 <span class="nw">MiniMax M3.1 Flash</span> 的正确率、思考强度、运行效率与费用。')
+    if THEME == "bai":
+        cells = [(str(len(ORDER)), "题目 · Problems"), (f"{len(TIERS):02d}", "难度档位 · Tiers"),
+                 (f"{sum(len(SAMP[m]) for m in ALL):,}", "采样 · Samples"), (f"{len(MAIN):02d}", "收录模型 · Models")]
+        hero = f"""<section class="hero"><div class="wrap hero-inner">
+<p class="eyebrow"><i></i>BAI AI Lab · Coding Bench · {DATE}</p>
+<h1>以竞赛组别为尺<br>代码能力<span class="hl">在哪一档</span></h1>
+<p class="lead">{lead}</p>
+<div class="ctas"><a class="btn" href="results.html">查看结果 →</a><a class="btn ghost" href="problems.html">浏览题目与代码</a><a class="more" href="reports.html">评测报告（PDF）</a></div>
+</div>
+<div class="hero-stats"><div class="wrap"><div class="hero-stats-inner">{''.join(f'<div class="cell"><div class="num">{v}</div><div class="lab">{t}</div></div>' for v, t in cells)}</div></div></div>
+</section>"""
+    else:
+        hero = f"""<section class="hero"><div class="wrap">
 <p class="eyebrow">codingBench 阶梯评测 · {DATE}</p>
 <h1>代码能力阶梯评测</h1>
-<p class="lead">以人类竞赛组别为难度标尺的五档、112 道题：<span class="nw">Kimi K3.1 Pro</span>、<span class="nw">DeepSeek Flash V4.1-1017</span> 与 <span class="nw">MiniMax M3.1 Flash</span> 的正确率、思考强度、运行效率与费用。</p>
+<p class="lead">{lead}</p>
 <div class="ctas"><a class="btn" href="results.html">查看结果</a><a class="more" href="{REPORT}">技术报告（PDF）</a><a class="more" href="custom.html">自定义评测</a></div>
-</div></section>
+</div></section>"""
+    body = f"""{hero}
 <section class="section alt"><div class="wrap">
-<h2>三个模型</h2>
+{kick("Models · 模型")}<h2>三个模型</h2>
 <p class="sub">L1–L4 为 USACO 铜、银、金、铂金组与 EGOI 2026，按官方时限判题；L5 为 FrontierCS 开放式难题，按 0–100 连续计分。Kimi K3.1 Pro 在 L1–L3 为 auto，L4–L5 为 max。</p>
 <div class="compare" style="--rows:10">{''.join(cols)}</div>
 <p class="note">{LEGEND}。输出速度、首个 token 与延迟为每次调用的中位数；费用按各家官方美元标价计算；每份解出答案的费用为 L1–L4 的费用除以解出的采样数。</p>
 </div></section>
 <section class="section"><div class="wrap">
-<h2>要点</h2>
+{kick("Key findings · 要点")}<h2>要点</h2>
 <p class="sub">数字均来自本次评测记录，计算方法见“原理”，完整分析见技术报告。</p>
 <div class="tiles">
 <a class="card" href="results.html#main"><p class="k">差距集中在 L4</p><p class="v">{L4P[KIMI]:.1f}%</p>
@@ -476,9 +558,9 @@ def problems():
         return (f'<div class="seg" data-filter="{name}">' + "".join(
             f'<button aria-pressed="{str(i == 0).lower()}" data-value="{v}">{t}</button>' for i, (v, t) in enumerate(opts)) + "</div>")
 
-    body = f"""<section class="section tight"><div class="wrap">
-<h2>题目</h2>
-<p class="sub">五档共 {len(ORDER)} 题。L1–L4 是 USACO 2024–25、2025–26 两个赛季的铜、银、金、铂金组与 EGOI 2026，组别由真实选手的晋级线划定；L5 是 FrontierCS 算法赛道中没有已知最优解的开放式难题。测试数据与参考解都来自官方发布。</p>
+    pre, top = head("题目", f"""五档共 {len(ORDER)} 题。L1–L4 是 USACO 2024–25、2025–26 两个赛季的铜、银、金、铂金组与 EGOI 2026，组别由真实选手的晋级线划定；L5 是 FrontierCS 算法赛道中没有已知最优解的开放式难题。测试数据与参考解都来自官方发布。""", "Problems · 题目")
+    body = f"""{pre}<section class="section tight"><div class="wrap">
+{top}
 {composition()}
 <p class="note">USACO 每个组别计划 21 题，建库校验时剔除了没有官方解能通过、有多个合法答案却没有 checker 等无法可靠判分的题。EGOI 2026 的 2 道交互题与 IOI 2026 的题目未纳入。FrontierCS 题库 180 题，按题号均匀抽取 30 题。</p>
 <h3 id="all">全部 {len(ORDER)} 题</h3>
@@ -510,7 +592,7 @@ def problem_page(i, p):
            "results": {}}
     stmt, stmt_src = statement(p)
     parts = [f"""<section class="section tight"><div class="wrap">
-<p class="crumb"><a href="../problems.html">题目</a> › <span class="mono">{p}</span></p>
+{kick(f'Problem <span class="id">{p}</span> · {TN[t]}')}<p class="crumb"><a href="../problems.html">题目</a> › <span class="mono">{p}</span></p>
 <h1 class="ptitle">{esc(title(p))}</h1>
 <p class="meta">{contest(p)} · {meta['date']} · <span class="pill">{TN[t]}</span> · {LANG[meta['lang']]}{f' · 时限 {tl:g} 秒' if tl else ''} · {SCORING[meta['scoring']['type']]}</p>
 <p><a class="btn" href="{url(p)}" target="_blank" rel="noopener">查看原题</a><a class="more jump" href="#results">跳到结果</a></p>
@@ -839,9 +921,9 @@ def results():
     ds_low = [r for r in SAMP[DS].values() if r["tier"] in ("L1", "L2") and not r["solved"]]
     assert ds_low and all(r["fail"] == "TLE" for r in ds_low)
     sub = {m: {k: AGG[m]["subsets"][k]["pass1"] for k in AGG[m]["subsets"]} for m in ALL}
-    body = f"""<section class="section tight"><div class="wrap">
-<h2 id="main">结果</h2>
-<p class="sub">L1、L2、L5 每题采样 1 次，L3、L4 每题采样 3 次，每个模型共 202 个采样。方括号内为按题重抽样的 95% 区间。{LEGEND}，粗体为每档最优。</p>
+    pre, top = head("结果", f"""L1、L2、L5 每题采样 1 次，L3、L4 每题采样 3 次，每个模型共 202 个采样。方括号内为按题重抽样的 95% 区间。{LEGEND}，粗体为每档最优。""", "Results · 结果", "main")
+    body = f"""{pre}<section class="section tight"><div class="wrap">
+{top}
 {chart()}
 <p class="note">L1–L4 为 pass@1（%），L5 为平均得分（连续分）；竖线为 95% 区间；斜线柱为 Kimi K3.1 Pro 在 high 思考强度下的结果；虚线为 FrontierCS 官方参考解的 {REF_L5} 分。</p>
 <h3>各档正确率</h3>
@@ -934,9 +1016,9 @@ def method():
         [mcell(MM), ("<code>MiniMax-M3.1-Flash</code>", "nw"), ("L1–L5：auto（max）；L4 中 9 个、L5 中 1 个采样为 high", ""), ("262,144", "n"),
          ("0.15 / 0.015 / 0.60", "nw")],
     ])
-    body = f"""<section class="section tight"><div class="wrap">
-<h2>原理</h2>
-<p class="sub">以人类竞赛的组别为难度标尺，从官方来源构建五档题库；按官方时限判题，与官方解比较运行效率与复杂度，并报告输出 token、输出速度与费用。</p>
+    pre, top = head("原理", f"""以人类竞赛的组别为难度标尺，从官方来源构建五档题库；按官方时限判题，与官方解比较运行效率与复杂度，并报告输出 token、输出速度与费用。""", "Method · 原理")
+    body = f"""{pre}<section class="section tight"><div class="wrap">
+{top}
 <div class="steps">
 <div class="card"><h4>建库</h4><p>下载官方题面、测试数据与题解，用判题程序运行全部官方解；没有官方解能通过的题剔除。</p></div>
 <div class="card"><h4>生成</h4><p>每个采样调用一次模型，取回答中最后一个对应语言的代码块。</p></div>
@@ -1092,9 +1174,9 @@ export REASONING_EFFORT=max LADDER_OMIT=temperature,top_p MAX_TOKENS=1046528 \\
 # 例如 DeepSeek Flash V4.1-1017（分时计价）
 export MAX_TOKENS=262144 PRICE_IN=0.3 PRICE_HIT=0.006 PRICE_OUT=1.2 \\
        PRICE_OFF_IN=0.15 PRICE_OFF_HIT=0.003 PRICE_OFF_OUT=0.6""")  # outside the f-string: Python 3.11 allows no backslash in one
-    body = f"""<section class="section tight"><div class="wrap">
-<h2>自定义评测</h2>
-<p class="sub">在实验室服务器上用 codingBench 的 <code>cb ladder</code> 评测任意 OpenAI 兼容接口的模型，题目、判题与计分与本站相同。模型写的代码会在服务器上执行，所有评测都以无特权用户 <code>bench</code> 运行。</p>
+    pre, top = head("自定义评测", f"""在实验室服务器上用 codingBench 的 <code>cb ladder</code> 评测任意 OpenAI 兼容接口的模型，题目、判题与计分与本站相同。模型写的代码会在服务器上执行，所有评测都以无特权用户 <code>bench</code> 运行。""", "Custom runs · 自定义评测")
+    body = f"""{pre}<section class="section tight"><div class="wrap">
+{top}
 <h3>准备</h3>
 <ul class="list">
 <li>服务器账号：地址、端口和账号向实验室管理员索取，本站不公开。需要 root 或有 sudo 权限的账号（<code>cb</code> 会切换到 <code>bench</code> 用户运行）。</li>
@@ -1143,14 +1225,49 @@ cb ladder-report <模型A>/ladder-full <模型B>/ladder-full --out <目录>
     page("custom.html", "自定义评测 · 代码能力阶梯评测", body, "在服务器上用 codingBench 评测自己的模型：cb ladder 的命令与参数手册")
 
 
+# ---------------------------------------------------------------- 报告
+def pdf_pages(path):
+    try:
+        out = subprocess.run(["pdfinfo", path], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    m = re.search(r"^Pages:\s+(\d+)", out, re.M)
+    return int(m.group(1)) if m else None
+
+
+def reports():
+    pre, top = head("报告", "本次阶梯评测与上一版评测的报告（PDF）。技术报告给出完整的方法与分析；评测报告由 "
+                    "<code>cb ladder</code> 按同一套评测维度与打分标准生成，列出全部表格与逐题结果。", "Reports · 报告")
+    cards = []
+    for f_, src, date, title_, models, what in REPORTS:
+        path = os.path.join(OUT, f_)
+        assert os.path.exists(path), f_
+        n = pdf_pages(path)
+        size = f"{os.path.getsize(path) / 1024:.0f} KB"
+        cards.append(f"""<div class="rcard"><div><p class="rd">{date}</p><h3>{title_}</h3><p class="rm">{models}</p><p class="rw">{what}</p></div>
+<a class="btn" href="{f_}">下载 PDF</a><p class="rs">{f"{n} 页 · " if n else ""}{size}</p></div>""")
+    body = f"""{pre}<section class="section tight"><div class="wrap">
+{top}
+<div class="rlist">{''.join(cards)}</div>
+</div></section>"""
+    page("reports.html", "报告 · 代码能力阶梯评测", body, "codingBench 阶梯评测的技术报告与评测报告，以及上一版 LiveCodeBench 评测的报告（PDF）")
+
+
 def assets():
     a = os.path.join(OUT, "assets")
     os.makedirs(a, exist_ok=True)
-    for name in ("style.css", "app.js"):
-        shutil.copy(os.path.join(HERE, "site_assets", name), a)
+    shutil.copy(os.path.join(HERE, "site_assets", "bai.css" if THEME == "bai" else "style.css"), os.path.join(a, "style.css"))
+    shutil.copy(os.path.join(HERE, "site_assets", "app.js"), a)
     shutil.copytree(os.path.join(HERE, "site_assets", "katex"), os.path.join(a, "katex"))
     light = [x for x in HtmlFormatter(style="xcode").get_style_defs(".code").splitlines() if x.startswith(".code .")]
     dark = [x for x in HtmlFormatter(style="github-dark").get_style_defs(".code").splitlines() if x.startswith(".code .")]
+    if THEME == "bai":  # light only, like bai.css
+        open(os.path.join(a, "code.css"), "w").write("/* Pygments: xcode */\n" + "\n".join(light) + "\n")
+        open(os.path.join(a, "icon.svg"), "w").write(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#001e42"/>'
+            '<path d="M12 8.5l-5.5 5.5 5.5 5.5M20 8.5l5.5 5.5-5.5 5.5" fill="none" stroke="#fff" stroke-width="2.6" '
+            'stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="25" width="20" height="2.5" fill="#e60028"/></svg>')
+        return
     open(os.path.join(a, "code.css"), "w").write(
         "/* Pygments: xcode (light), github-dark (dark) */\n" + "\n".join(light)
         + "\n@media (prefers-color-scheme: dark) {\n" + "\n".join("  " + x for x in dark) + "\n}\n")
@@ -1189,9 +1306,12 @@ def main():
         "problems": probs,
     }
     json.dump(data, open(os.path.join(OUT, "data", "ladder.json"), "w"), ensure_ascii=False, indent=1)
-    shutil.copy(os.path.join(HERE, "main.pdf"), os.path.join(OUT, REPORT))
+    for f_, src, *_ in REPORTS:
+        if src:
+            shutil.copy(os.path.join(HERE, src), os.path.join(OUT, f_))
+    reports()  # after the copies: it reads the page counts
     open(os.path.join(OUT, ".nojekyll"), "w").close()
-    print("pages:", 5 + len(probs), "->", OUT)
+    print("pages:", 6 + len(probs), "->", OUT)
 
 
 if __name__ == "__main__":
