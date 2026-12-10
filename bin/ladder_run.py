@@ -174,10 +174,10 @@ def main():
     timeout = float(os.environ.get("LADDER_TIMEOUT") or (300 if a.stream else 1800))
     retries = int(os.environ.get("RETRIES", "3"))
     model = os.environ["MODEL"]
-    import httpx
     import openai
+    # openai.Timeout is the Timeout of the HTTP library the client uses (httpx, or httpx2 in newer openai releases)
     client = openai.OpenAI(base_url=os.environ["OPENAI_BASE_URL"], api_key=os.environ["OPENAI_API_KEY"], max_retries=0,
-                           timeout=httpx.Timeout(timeout, connect=30.0))
+                           timeout=openai.Timeout(timeout, connect=30.0))
     n_of = dict(x.split("=") for x in a.n.split(","))
     tiers = a.tiers.split(",")
     only = set(filter(None, a.only.split(",")))
