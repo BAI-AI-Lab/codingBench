@@ -22,6 +22,7 @@ from pygments.lexers import PythonLexer
 import gen
 import perfgen
 import qualitygen as qg
+import statement_block as sb
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.abspath(sys.argv[1])
@@ -34,6 +35,8 @@ ORDER = gen.ORDER
 POOL = {p["question_id"]: p for p in json.load(open(os.path.join(HERE, "problems100.json")))}
 POOL_ORDER = sorted(POOL, key=lambda q: (POOL[q]["contest_date"], POOL[q]["question_id"]), reverse=True)
 SUMMARY = json.load(open(os.path.join(HERE, "problem_summaries.json")))
+STATEMENTS = sb.load()  # data/statements100.json from fetch_statements.py
+assert set(STATEMENTS) == set(POOL)
 assert set(P) <= set(POOL) and set(SUMMARY) == set(POOL)
 ST = {(r["model"], r["q"]): r for r in perfgen.static}
 QL = {(m, r["q"]): r for m, rs in qg.Q.items() for r in rs}  # cb quality, the protocol of arXiv:2610.19167
@@ -194,7 +197,7 @@ def page(path, title_, body, desc, extra_css=""):
 </main>
 <footer><div class="wrap">
 <p>BAI AI Lab 代码能力评测 · 数据截至 {DATE}（UTC）</p>
-<p>评测框架 LiveCodeBench release_v6 <a href="{up}method.html#ref-1">[1]</a>，运行与判分用 codingBench。题面版权归 AtCoder 与 LeetCode，本站只给出概述与原题链接。</p>
+<p>评测框架 LiveCodeBench release_v6 <a href="{up}method.html#ref-1">[1]</a>，运行与判分用 codingBench。{sb.FOOTER_NEW}</p>
 <p>全部数据：<a href="{up}data/lcb.json">data/lcb.json</a></p>
 <p>如有任何问题，联系 <a href="https://alberthx86.github.io/" target="_blank" rel="noopener">Albert Huang</a>。</p>
 </div></footer>
@@ -348,7 +351,7 @@ def problems():
 {seg("platform", [("all", "全部来源"), ("atcoder", "AtCoder"), ("leetcode", "LeetCode")])}
 </div>
 {table([("题号", ""), ("题目", ""), ("难度", ""), ("来源", "hide-sm"), ("日期", "hide-sm")], rows, "plist")}
-<p class="note">点击一行查看题意概述与原题链接；评测过的题还有三个模型的结果与代码。</p>
+<p class="note">{sb.NOTE_NEW}评测过的题还有三个模型的结果与代码。</p>
 </div></section>"""
     page("problems.html", "题目 · 代码能力评测", body, f"LiveCodeBench release_v6 最新 {len(POOL)} 题：分布、示例与题意概述")
 
@@ -365,6 +368,7 @@ def problem_page(i, q):
 <p class="summary">{SUMMARY[q]}</p>
 {ex}
 <p><a class="btn" href="{url(p)}" target="_blank" rel="noopener">查看原题</a></p>
+{sb.render(STATEMENTS[q])}
 </div></section>"""]
     if q in P:
         cols, tabs, panels, res = [], [], [], {}

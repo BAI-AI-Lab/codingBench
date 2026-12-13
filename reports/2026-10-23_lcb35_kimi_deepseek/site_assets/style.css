@@ -302,3 +302,11 @@ footer a { color: var(--text); }
   table { font-size: 13px; }
   th, td { padding: 8px 8px; }
 }
+
+/* official statement (statement_block.py) */
+.stmt-h { margin: 40px 0 6px; font-size: 24px; }
+.stmt-src { font-size: 12px; line-height: 1.5; color: var(--text-2); margin: 0 0 12px; max-width: 860px; }
+.stmt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; max-width: 860px;
+  background: var(--bg-alt); border: 1px solid var(--hairline); border-radius: 12px; padding: 16px 18px; margin: 0; }
+.stmt.fn { font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+@media (max-width: 734px) { .stmt { font-size: 14px; padding: 12px 14px; } }
